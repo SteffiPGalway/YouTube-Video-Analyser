@@ -69,11 +69,18 @@ def analyze_keywords(text: str, top_n: int = 10):
     Returns top_n keywords and full frequency distribution.
     """
     stop_words = set(stopwords.words('english'))
+    print("Stop words:", stop_words)  # Debug print
+    print("Original text:", text)  # Debug print
+     # Tokenize transcript into words
     words = word_tokenize(text.lower())
+    print("Tokenized words:", words)  # Debug print
     words = [w for w in words if w.isalpha() and w not in stop_words]
+    print("Filtered words:", words)  # Debug print
 
     freq_dist = nltk.FreqDist(words)
+    print("Frequency distribution:", freq_dist.most_common(20))  # Debug print
     most_common = freq_dist.most_common(top_n)
+    print("Most common keywords:", most_common)  # Debug print
     return most_common, freq_dist
 
 # -----------------------
@@ -91,6 +98,11 @@ def process_videos(video_urls: list, top_keywords: int = 10):
         print("Transcript for URL", url, ":", transcript)  # Debug print
         keywords, freq_dist = analyze_keywords(transcript, top_n=top_keywords)
         print("Keywords for URL", url, ":", keywords)  # Debug print
+
+         # Fallback: use title keywords if transcript is missing
+        if not keywords and metadata.get("title"):
+            keywords, freq_dist = analyze_keywords(metadata["title"], top_n=top_keywords)
+
         video_data_list.append({
             'metadata': metadata,
             'keywords': keywords,
