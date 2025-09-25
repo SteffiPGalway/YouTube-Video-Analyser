@@ -6,10 +6,10 @@ from nltk.corpus import stopwords
 from nltk.tokenize import word_tokenize
 
 # Ensure NLTK resources are available
-# nltk.download('punkt')
-# nltk.download("punkt_tab")
-# nltk.download('stopwords')
-# nltk.download("averaged_perceptron_tagger")
+nltk.download('punkt')
+nltk.download("punkt_tab")
+nltk.download('stopwords')
+nltk.download("averaged_perceptron_tagger")
 
 # -----------------------
 # Video Metadata
