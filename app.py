@@ -1,6 +1,6 @@
 import streamlit as st
 from auth import register_user, login_user, get_user_by_email
-# from stripe_integration import create_checkout_session, verify_subscription
+from stripe_integration import create_checkout_session, verify_subscription
 from analyser import process_videos  # ✅ using analyser.py (your file)
 from reports import generate_pdf_report
 
@@ -52,29 +52,26 @@ if user_logged_in and user:
             st.success("✅ Paid subscription active — full features unlocked.")
         elif subscription_type == "free":
             st.info("⚠️ You are on the FREE tier (limited analysis). Upgrade for full reports!")
-            # Stripe placeholder here
-            # price_id = "price_XXXXXXXXXXXX"
-            # success_url = "https://yourdomain.com/success"
-            # cancel_url = "https://yourdomain.com/cancel"
-            # if st.button("Upgrade to Paid"):
-            #     session_url = create_checkout_session(price_id, success_url, cancel_url)
-            #     st.markdown(f"[Click here to pay]({session_url})")
+            price_id = "price_1SD2oA2VwAVapioxB92fzoeu"
+            success_url = "https://steffipgalway-youtube-video-analyser-app.streamlit.app?session_id={CHECKOUT_SESSION_ID}"
+            cancel_url = "https://steffipgalway-youtube-video-analyser-app.streamlit.app/cancel"
+            if st.button("Upgrade to Paid"):
+                session_url = create_checkout_session(price_id, success_url, cancel_url)
+                st.markdown(f"[Click here to pay]({session_url})")
 
     # -----------------------
-    # Video Analysis
+    # Video Analysis Section
     # -----------------------
     urls_input = st.text_area("Enter YouTube video URLs (comma-separated)")
     if st.button("Analyze Videos"):
         if urls_input.strip():
             urls = [u.strip() for u in urls_input.split(",")]
 
-            # --- Free Tier Restrictions ---
             if subscription_type == "free":
-                urls = urls[:2]  # limit to 2 videos
+                urls = urls[:2]
                 st.warning("Free tier: Limited to 2 videos and top 5 keywords.")
                 video_data_list = process_videos(urls, top_keywords=5)
 
-                # Show basic results inline
                 for v in video_data_list:
                     st.write("###", v['metadata']['title'])
                     st.write("Uploader:", v['metadata']['uploader'])
@@ -83,8 +80,7 @@ if user_logged_in and user:
 
                 st.info("Upgrade to Paid to unlock full PDF reports and unlimited analysis.")
 
-            # --- Paid + Admin: Full Features ---
-            else:
+            else:  # ✅ Paid or Admin
                 video_data_list = process_videos(urls, top_keywords=15)
                 pdf_path = generate_pdf_report(video_data_list)
                 with open(pdf_path, "rb") as f:
@@ -95,5 +91,3 @@ if user_logged_in and user:
                     )
         else:
             st.warning("Enter at least one video URL.")
-else:
-    st.info("Please login or register to continue.")
