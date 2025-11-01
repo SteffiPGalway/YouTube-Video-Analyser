@@ -1,6 +1,7 @@
 # reports.py
 from fpdf import FPDF
 import matplotlib.pyplot as plt
+from logger import logger
 import tempfile
 import os
 
@@ -13,7 +14,7 @@ def plot_keyword_trends(freq_dist, video_title: str | None = None) -> str:
     Returns the filename (always).
     """
     common_words = freq_dist.most_common(5)
-    print("Common Words:", common_words)
+    # print("Common Words:", common_words)
 
     if not common_words:  # nothing to plot → create placeholder image
         plt.figure(figsize=(6, 4))
@@ -26,8 +27,8 @@ def plot_keyword_trends(freq_dist, video_title: str | None = None) -> str:
 
     # Normal case: plot top keywords
     words, counts = zip(*common_words)
-    print("Words:", words)
-    print("Counts:", counts)
+    # print("Words:", words)
+    # print("Counts:", counts)
 
     plt.figure(figsize=(6, 4))
     plt.bar(words, counts, color='skyblue')
@@ -52,8 +53,9 @@ def generate_pdf_report(video_data_list: list) -> str:
     Generate a PDF report for a list of analyzed videos.
     Returns the filename of the PDF.
     """
+    logger.info(f"Generating PDF for {len(video_data_list)} videos")
     pdf_file = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
-    print("Generating PDF report...")
+    # print("Generating PDF report...")
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
     
@@ -85,7 +87,12 @@ def generate_pdf_report(video_data_list: list) -> str:
             f"Views: {views}\n"
             f"Likes: {likes}\n"
             f"Upload Date: {upload_date}\n"
-            f"Tags: {tags}"
+            f"Tags: {tags}\n"
+            f"Channel URL: {meta.get('channel_url', 'N/A')}\n"
+            f"Categories: {meta.get('categories', [])}\n"
+            f"Chapters: {meta.get('chapters', [])}\n"
+            f"Channel Follower Count: {meta.get('Channel Follower Count', 'N/A')}\n"
+            f"Duration: {meta.get('Duration String', 'N/A')}"
         )
         pdf.ln(2)
 
@@ -104,5 +111,6 @@ def generate_pdf_report(video_data_list: list) -> str:
         pdf.add_page()
 
     pdf.output(pdf_file.name)
+    logger.info("PDF generation complete.")
     return pdf_file.name
 

@@ -1,37 +1,62 @@
 import streamlit as st
 from auth import register_user, login_user, get_user_by_email
 from stripe_integration import create_checkout_session, verify_subscription
-from analyser import process_videos  # ✅ using analyser.py (your file)
+from analyser import process_videos
 from reports import generate_pdf_report
+from logger import logger
 
-st.title("YouTube Competitor Analyzer 📊")
+st.set_page_config(page_title="YouTube Competitor Analyser", page_icon="📊", layout="centered")
+
+st.title("YouTube Competitor Analyser 📊")
 
 # -----------------------
 # User Authentication
 # -----------------------
-auth_choice = st.radio("Login / Register", ["Login", "Register"])
-email = st.text_input("Email")
-password = st.text_input("Password", type="password")
+auth_choice = st.radio(
+    "Please choose an option:",
+    ["-- Select --", "Login", "Register"],
+    index=0
+)
 
 user = None
 user_logged_in = False
 
-if auth_choice == "Register" and st.button("Register"):
-    if register_user(email, password):
-        st.success("Registered! Please login.")
-    else:
-        st.error("Email already exists.")
+if auth_choice == "Login":
+    with st.form("login_form"):
+        st.subheader("🔐 Login")
+        email = st.text_input("Email", key="login_email")
+        password = st.text_input("Password", type="password", key="login_password")
+        submit_login = st.form_submit_button("Login")
 
-if auth_choice == "Login" and st.button("Login"):
-    if login_user(email, password):
-        st.success("Logged in!")
-        user = get_user_by_email(email)
-        st.session_state["user"] = user
-        user_logged_in = True
-    else:
-        st.error("Invalid credentials.")
+        if submit_login:
+            if login_user(email, password):
+                st.success("✅ Logged in successfully!")
+                user = get_user_by_email(email)
+                st.session_state["user"] = user
+                user_logged_in = True
+                logger.info(f"User logged in: {email}")
+            else:
+                st.error("Invalid credentials. Please try again.")
 
-# Restore user session
+elif auth_choice == "Register":
+    with st.form("register_form"):
+        st.subheader("📝 Register")
+        email = st.text_input("Email", key="register_email")
+        password = st.text_input("Password", type="password", key="register_password")
+        submit_register = st.form_submit_button("Register")
+
+        if submit_register:
+            if register_user(email, password):
+                st.success("🎉 Registered successfully! Please log in now.")
+            else:
+                st.error("Email already exists. Try logging in instead.")
+
+else:
+    st.info("👆 Please choose whether to log in or register.")
+
+# -----------------------
+# Restore session after reload
+# -----------------------
 if "user" in st.session_state:
     user = st.session_state["user"]
     user_logged_in = True
@@ -45,6 +70,7 @@ if user_logged_in and user:
     if user.get("is_admin"):
         st.success("Admin access — full features unlocked!")
         subscription_type = "admin"
+        logger.info(f"Admin access granted: {email}")
     else:
         subscription_type = user.get("subscription_type", "free")
 
@@ -81,7 +107,12 @@ if user_logged_in and user:
                 st.info("Upgrade to Paid to unlock full PDF reports and unlimited analysis.")
 
             else:  # ✅ Paid or Admin
-                video_data_list = process_videos(urls, top_keywords=15)
+                try:
+                    video_data_list = process_videos(urls, top_keywords=15)
+                except Exception as e:
+                    logger.error(f"Error during video processing: {e}", exc_info=True)
+                    st.error("An error occurred during analysis. Check logs for details.")
+                
                 pdf_path = generate_pdf_report(video_data_list)
                 with open(pdf_path, "rb") as f:
                     st.download_button(

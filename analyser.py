@@ -4,6 +4,7 @@ from youtube_transcript_api import YouTubeTranscriptApi
 import nltk
 from nltk.corpus import stopwords
 from nltk.tokenize import word_tokenize
+from logger import logger
 
 # Ensure NLTK resources are available
 nltk.download('punkt')
@@ -18,6 +19,7 @@ def get_video_metadata(url: str) -> dict:
     """
     Extract metadata (title, views, likes, tags, etc.) for a given YouTube video.
     """
+    logger.info(f"Extracting metadata for {url}")
     ydl_opts = {
         "format": "best[ext=mp4]",
         "noplaylist": True,
@@ -28,7 +30,7 @@ def get_video_metadata(url: str) -> dict:
         with YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:
-        # Debug tip: print formats when something fails
+        logger.error(f"Failed to extract metadata for {url}: {e}", exc_info=True)
         try:
             with YoutubeDL({"listformats": True}) as ydl:
                 ydl.extract_info(url, download=False)
@@ -43,6 +45,11 @@ def get_video_metadata(url: str) -> dict:
         'likes': info.get('like_count'),
         'upload_date': info.get('upload_date'),
         'tags': info.get('tags'),
+        'channel_url': info.get('channel_url'),
+        'categories': info.get('categories'),
+        'chapters': info.get('chapters'),
+        'Channel Follower Count': info.get('channel_follower_count'),
+        'Duration String': info.get('duration_string'),
     }
 
 
@@ -53,12 +60,24 @@ def get_transcript(video_url: str) -> str:
     """
     Fetch video transcript text if available, otherwise return empty string.
     """
+    logger.info(f"Fetching transcript for {video_url}")
     video_id = video_url.split('v=')[-1]
+    # print("Video ID:", video_id)  # Debug print
     try:
-        transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
-        return " ".join([t['text'] for t in transcript_list])
-    except:
-        return ""
+        ytt_api = YouTubeTranscriptApi()
+        fetched_transcript = ytt_api.fetch(video_id)
+        # print("Fetched Transcript:", fetched_transcript)  # Debug print
+        # Combine all snippet texts into a single string
+        full_transcript = " ".join(snippet.text for snippet in fetched_transcript)
+        # print("Full Transcript:", full_transcript)  # Debug print
+        # transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
+        # print("Transcript list:", transcript_list)  # Debug print
+        # return " ".join([t['text'] for t in transcript_list])
+    except Exception as e:
+        full_transcript = ""
+        logger.warning(f"No transcript for {video_url}: {e}")
+        # print("No transcript available.")  # Debug print
+    return full_transcript
 
 # -----------------------
 # Keyword Analysis
@@ -69,18 +88,18 @@ def analyze_keywords(text: str, top_n: int = 10):
     Returns top_n keywords and full frequency distribution.
     """
     stop_words = set(stopwords.words('english'))
-    print("Stop words:", stop_words)  # Debug print
-    print("Original text:", text)  # Debug print
+    # print("Stop words:", stop_words)  # Debug print
+    # print("Original text:", text)  # Debug print
      # Tokenize transcript into words
     words = word_tokenize(text.lower())
-    print("Tokenized words:", words)  # Debug print
+    # print("Tokenized words:", words)  # Debug print
     words = [w for w in words if w.isalpha() and w not in stop_words]
-    print("Filtered words:", words)  # Debug print
+    # print("Filtered words:", words)  # Debug print
 
     freq_dist = nltk.FreqDist(words)
-    print("Frequency distribution:", freq_dist.most_common(20))  # Debug print
+    # print("Frequency distribution:", freq_dist.most_common(20))  # Debug print
     most_common = freq_dist.most_common(top_n)
-    print("Most common keywords:", most_common)  # Debug print
+    # print("Most common keywords:", most_common)  # Debug print
     return most_common, freq_dist
 
 # -----------------------
@@ -93,11 +112,11 @@ def process_videos(video_urls: list, top_keywords: int = 10):
     video_data_list = []
     for url in video_urls:
         metadata = get_video_metadata(url)
-        print("Metadata for URL", url, ":", metadata)  # Debug print
+        # print("Metadata for URL", url, ":", metadata)  # Debug print
         transcript = get_transcript(url)
-        print("Transcript for URL", url, ":", transcript)  # Debug print
+        # print("Transcript for URL", url, ":", transcript)  # Debug print
         keywords, freq_dist = analyze_keywords(transcript, top_n=top_keywords)
-        print("Keywords for URL", url, ":", keywords)  # Debug print
+        # print("Keywords for URL", url, ":", keywords)  # Debug print
 
          # Fallback: use title keywords if transcript is missing
         if not keywords and metadata.get("title"):
